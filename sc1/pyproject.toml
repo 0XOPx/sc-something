@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "moonlight-sc1"
+version = "0.1.0"
+description = "Standalone emulator and importable library for the Moonlight SC1 sound chip"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+sc1 = "moonlight_sc1.cli:main"
+
+[tool.setuptools]
+packages = ["moonlight_sc1"]
