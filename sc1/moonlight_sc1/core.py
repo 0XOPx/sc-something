@@ -76,7 +76,7 @@ class SC1:
     def _render_channel(self, channel: Channel) -> int:
         if not channel.enabled:
             return 0
-        if channel.kind in ("pcm16", "fm4") and channel.pcm_data:
+        if channel.kind == "pcm16" and channel.pcm_data:
             return self._render_pcm(channel)
         if channel.kind == "pcm16":
             return 0
