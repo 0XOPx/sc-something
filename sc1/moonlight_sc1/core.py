@@ -1,0 +1,122 @@
+from collections.abc import Iterable
+
+from .channels import Channel
+from .config import (
+    CHANNEL_COUNT,
+    CHANNEL_LAYOUT,
+    MASTER_CLOCK_HZ,
+    OUTPUT_RATE_HZ,
+)
+from .dsp import (
+    apply_pan,
+    apply_volume,
+    mix_mono,
+    mix_stereo,
+    noise_wave,
+    pulse_wave,
+    sawtooth_wave,
+    triangle_wave,
+)
+from .registers import RegisterMap
+
+
+class SC1:
+    def __init__(self) -> None:
+        self.master_clock_hz = MASTER_CLOCK_HZ
+        self.output_rate_hz = OUTPUT_RATE_HZ
+        self.output_mode = "stereo"
+        self.registers = RegisterMap()
+        self.channels = self._create_channels()
+        self.frame_count = 0
+
+    @staticmethod
+    def _create_channels() -> list[Channel]:
+        channels: list[Channel] = []
+        for kind, first, last in CHANNEL_LAYOUT:
+            for number in range(first, last + 1):
+                channels.append(Channel(number=number, kind=kind))
+        if len(channels) != CHANNEL_COUNT:
+            raise RuntimeError("SC1 channel layout does not match CHANNEL_COUNT")
+        return channels
+
+    def channel(self, number: int) -> Channel:
+        if not 1 <= number <= CHANNEL_COUNT:
+            raise IndexError("Channel number must be between 1 and 22")
+        return self.channels[number - 1]
+
+    def set_output_mode(self, mode: str) -> None:
+        if mode not in ("mono", "stereo"):
+            raise ValueError("Output mode must be 'mono' or 'stereo'")
+        self.output_mode = mode
+
+    def reset(self) -> None:
+        self.channels = self._create_channels()
+        self.registers = RegisterMap()
+        self.frame_count = 0
+
+    def _render_channel(self, channel: Channel) -> int:
+        if not channel.enabled:
+            return 0
+        if channel.kind in ("pcm16", "fm4") and channel.pcm_data:
+            if channel.paused:
+                return 0
+            index = channel.pcm_position
+            if index >= len(channel.pcm_data):
+                if channel.pcm_loop and channel.pcm_loop_end > channel.pcm_loop_start:
+                    channel.pcm_position = channel.pcm_loop_start
+                    index = channel.pcm_position
+                else:
+                    channel.stop()
+                    return 0
+            sample = int(channel.pcm_data[index])
+            channel.pcm_position += max(1, channel.pcm_rate_hz // self.output_rate_hz)
+            return sample
+        if channel.kind == "pcm16":
+            return 0
+        if channel.kind == "pulse":
+            sample = pulse_wave(channel.phase, channel.duty)
+        elif channel.kind == "triangle":
+            sample = triangle_wave(channel.phase)
+        elif channel.kind == "sawtooth":
+            sample = sawtooth_wave(channel.phase)
+        elif channel.kind == "noise":
+            sample, channel.noise_state = noise_wave(channel.noise_state)
+        elif channel.kind == "fm4":
+            sample = 0
+        else:
+            sample = 0
+        channel.phase = (channel.phase + (channel.frequency_hz * 65536 // self.output_rate_hz)) & 0xFFFF
+        return sample
+
+    def render_frame(self) -> int | tuple[int, int]:
+        routed: list[tuple[int, int]] = []
+        for channel in self.channels:
+            sample = self._render_channel(channel)
+            sample = apply_volume(sample, channel.volume)
+            routed.append(apply_pan(sample, channel.pan))
+        self.frame_count += 1
+        if self.output_mode == "mono":
+            return mix_mono(routed)
+        return mix_stereo(routed)
+
+    def render(self, frames: int) -> list[int] | list[tuple[int, int]]:
+        if frames < 0:
+            raise ValueError("Frame count cannot be negative")
+        return [self.render_frame() for _ in range(frames)]
+
+    def load_pcm(
+        self,
+        channel_number: int,
+        samples: Iterable[int],
+        sample_rate: int,
+        loop: bool = False,
+        loop_start: int = 0,
+        loop_end: int | None = None,
+    ) -> None:
+        self.channel(channel_number).load_pcm(
+            tuple(samples),
+            sample_rate,
+            loop,
+            loop_start,
+            loop_end,
+        )
