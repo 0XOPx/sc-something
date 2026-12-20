@@ -17,6 +17,7 @@ from .dsp import (
     sawtooth_wave,
     triangle_wave,
 )
+from .fm import FMVoice
 from .registers import RegisterMap
 
 
@@ -27,6 +28,7 @@ class SC1:
         self.output_mode = "stereo"
         self.registers = RegisterMap()
         self.channels = self._create_channels()
+        self.fm_voices = self._create_fm_voices()
         self.frame_count = 0
 
     @staticmethod
@@ -39,10 +41,29 @@ class SC1:
             raise RuntimeError("SC1 channel layout does not match CHANNEL_COUNT")
         return channels
 
+    @staticmethod
+    def _create_fm_voices() -> dict[int, FMVoice]:
+        return {number: FMVoice(number) for number in range(17, 23)}
+
     def channel(self, number: int) -> Channel:
         if not 1 <= number <= CHANNEL_COUNT:
             raise IndexError("Channel number must be between 1 and 22")
         return self.channels[number - 1]
+
+    def fm_channel(self, number: int) -> FMVoice:
+        if number not in self.fm_voices:
+            raise ValueError("FM channel number must be between 17 and 22")
+        return self.fm_voices[number]
+
+    def fm_note_on(self, number: int, frequency_hz: int | None = None) -> None:
+        voice = self.fm_channel(number)
+        voice.note_on(frequency_hz)
+        channel = self.channel(number)
+        channel.enabled = True
+        channel.frequency_hz = voice.base_frequency_hz
+
+    def fm_note_off(self, number: int) -> None:
+        self.fm_channel(number).note_off()
 
     def set_output_mode(self, mode: str) -> None:
         if mode not in ("mono", "stereo"):
@@ -51,6 +72,7 @@ class SC1:
 
     def reset(self) -> None:
         self.channels = self._create_channels()
+        self.fm_voices = self._create_fm_voices()
         self.registers = RegisterMap()
         self.frame_count = 0
 
@@ -74,6 +96,10 @@ class SC1:
         return sample
 
     def _render_channel(self, channel: Channel) -> int:
+        if channel.kind == "fm4":
+            if not channel.enabled:
+                return 0
+            return self.fm_voices[channel.number].render(self.output_rate_hz)
         if not channel.enabled:
             return 0
         if channel.kind == "pcm16" and channel.pcm_data:
@@ -88,8 +114,6 @@ class SC1:
             sample = sawtooth_wave(channel.phase)
         elif channel.kind == "noise":
             sample, channel.noise_state = noise_wave(channel.noise_state)
-        elif channel.kind == "fm4":
-            sample = 0
         else:
             sample = 0
         channel.phase = (channel.phase + (channel.frequency_hz * 65536 // self.output_rate_hz)) & 0xFFFF
