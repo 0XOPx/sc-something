@@ -57,3 +57,10 @@ def mix_mono(channels: list[tuple[int, int]]) -> int:
     left = sum(pair[0] for pair in channels)
     right = sum(pair[1] for pair in channels)
     return clamp16((left + right) // 2)
+
+ 
+def quantize_dac(sample: int) -> int:
+    value = clamp16(sample)
+    level = (value + 128) // 256
+    level = max(-128, min(127, level))
+    return level * 256
