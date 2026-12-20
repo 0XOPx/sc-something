@@ -61,6 +61,9 @@ def mix_mono(channels: list[tuple[int, int]]) -> int:
  
 def quantize_dac(sample: int) -> int:
     value = clamp16(sample)
-    level = (value + 128) // 256
+    if value >= 0:
+        level = (value + 128) // 256
+    else:
+        level = -((-value + 128) // 256)
     level = max(-128, min(127, level))
     return level * 256
