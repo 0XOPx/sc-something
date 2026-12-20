@@ -16,6 +16,7 @@ class Channel:
     pcm_data: Sequence[int] = field(default_factory=tuple)
     pcm_position: int = 0
     pcm_rate_hz: int = 32_000
+    pcm_rate_phase: int = 0
     pcm_loop: bool = False
     pcm_loop_start: int = 0
     pcm_loop_end: int = 0
@@ -64,6 +65,7 @@ class Channel:
         self.pcm_data = data
         self.pcm_position = 0
         self.pcm_rate_hz = sample_rate
+        self.pcm_rate_phase = 0
         self.pcm_loop = loop
         self.pcm_loop_start = loop_start
         self.pcm_loop_end = end
@@ -88,3 +90,4 @@ class Channel:
         self.enabled = False
         self.paused = False
         self.pcm_position = 0
+        self.pcm_rate_phase = 0
