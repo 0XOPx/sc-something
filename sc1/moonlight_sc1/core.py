@@ -54,23 +54,30 @@ class SC1:
         self.registers = RegisterMap()
         self.frame_count = 0
 
+    def _render_pcm(self, channel: Channel) -> int:
+        if channel.paused:
+            return 0
+        end = channel.pcm_loop_end if channel.pcm_loop else len(channel.pcm_data)
+        if channel.pcm_position >= end:
+            if channel.pcm_loop and channel.pcm_loop_end > channel.pcm_loop_start:
+                channel.pcm_position = channel.pcm_loop_start
+            else:
+                channel.stop()
+                return 0
+        sample = int(channel.pcm_data[channel.pcm_position])
+        channel.pcm_rate_phase += channel.pcm_rate_hz
+        while channel.pcm_rate_phase >= self.output_rate_hz:
+            channel.pcm_rate_phase -= self.output_rate_hz
+            channel.pcm_position += 1
+            if channel.pcm_loop and channel.pcm_position >= channel.pcm_loop_end:
+                channel.pcm_position = channel.pcm_loop_start
+        return sample
+
     def _render_channel(self, channel: Channel) -> int:
         if not channel.enabled:
             return 0
         if channel.kind in ("pcm16", "fm4") and channel.pcm_data:
-            if channel.paused:
-                return 0
-            index = channel.pcm_position
-            if index >= len(channel.pcm_data):
-                if channel.pcm_loop and channel.pcm_loop_end > channel.pcm_loop_start:
-                    channel.pcm_position = channel.pcm_loop_start
-                    index = channel.pcm_position
-                else:
-                    channel.stop()
-                    return 0
-            sample = int(channel.pcm_data[index])
-            channel.pcm_position += max(1, channel.pcm_rate_hz // self.output_rate_hz)
-            return sample
+            return self._render_pcm(channel)
         if channel.kind == "pcm16":
             return 0
         if channel.kind == "pulse":
