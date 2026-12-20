@@ -89,6 +89,6 @@ python -m unittest discover -s tests -v
 
 Implemented: channel allocation, pulse, triangle, sawtooth and noise generation, dedicated PCM16 playback, PCM sample-rate conversion, pause/resume, integer volume and panning, mono/stereo mixing, fixed 8-bit signed DAC quantization with nearest-level rounding, basic register storage, reset, four-operator FM synthesis, eight FM routing algorithms, per-operator multiplier/detune/output level, and per-operator ADSR envelopes.
 
-Not implemented yet: FM6's 4-bit PCM mode, vibrato, tremolo, arpeggios, reverb, chorus, delay, DMA, IRQ behavior, hardware timers, serial/parallel bus timing, . These will be developed as separate milestones rather than represented as finished hardware.
+Not implemented yet: FM6's 4-bit PCM mode, vibrato, tremolo, arpeggios, reverb, chorus, delay, DMA, IRQ behavior, hardware timers, serial/parallel bus timing. These will be developed as separate milestones rather than represented as finished hardware.
 
 The WAV writer exports signed 16-bit host audio, but samples are first quantized through the SC1's 8-bit signed DAC model. Each output sample is rounded to the nearest 8-bit level and expanded back to the signed 16-bit range for WAV storage.
