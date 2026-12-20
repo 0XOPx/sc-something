@@ -2,6 +2,7 @@ import unittest
 
 from moonlight_sc1 import CHANNEL_COUNT, MASTER_CLOCK_HZ, OUTPUT_RATE_HZ, SC1
 from moonlight_sc1.dsp import apply_pan, apply_volume, mix_mono, mix_stereo
+from moonlight_sc1.fm import ALGORITHMS, Envelope, FMOperator, FMVoice
 
 
 class SC1CoreTests(unittest.TestCase):
@@ -55,6 +56,52 @@ class SC1CoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.chip.load_pcm(22, [0, 1], 32000)
 
+    def test_six_fm_voices_each_have_four_operators(self) -> None:
+        self.assertEqual(len(self.chip.fm_voices), 6)
+        self.assertTrue(all(len(voice.operators) == 4 for voice in self.chip.fm_voices.values()))
+
+    def test_eight_fm_algorithms_exist(self) -> None:
+        self.assertEqual(len(ALGORITHMS), 8)
+        for algorithm in range(8):
+            self.chip.fm_channel(17).set_algorithm(algorithm)
+            self.assertEqual(self.chip.fm_channel(17).algorithm, algorithm)
+
+    def test_fm_voice_generates_integer_audio(self) -> None:
+        voice = FMVoice(17)
+        for operator in voice.operators:
+            operator.envelope.configure(attack_frames=1, decay_frames=1, sustain_level=255, release_frames=1)
+        voice.note_on(440)
+        samples = [voice.render() for _ in range(64)]
+        self.assertTrue(any(sample != 0 for sample in samples))
+        self.assertTrue(all(isinstance(sample, int) for sample in samples))
+
+    def test_fm_note_controls(self) -> None:
+        self.chip.fm_note_on(17, 440)
+        self.assertTrue(self.chip.fm_channel(17).enabled)
+        self.assertTrue(self.chip.channel(17).enabled)
+        self.chip.fm_note_off(17)
+        self.assertTrue(all(operator.envelope.stage == "release" for operator in self.chip.fm_channel(17).operators))
+
+    def test_fm_operator_parameters(self) -> None:
+        operator = FMOperator()
+        operator.set_multiplier(200)
+        operator.set_detune(-4)
+        operator.set_output_level(128)
+        self.assertEqual(operator.multiplier_x100, 200)
+        self.assertEqual(operator.detune_hz, -4)
+        self.assertEqual(operator.output_level, 128)
+
+    def test_adsr_envelope(self) -> None:
+        envelope = Envelope(attack_frames=2, decay_frames=2, sustain_level=128, release_frames=2)
+        envelope.note_on()
+        self.assertEqual(envelope.tick(), 127)
+        self.assertEqual(envelope.tick(), 255)
+        self.assertEqual(envelope.tick(), 192)
+        self.assertEqual(envelope.tick(), 128)
+        envelope.note_off()
+        self.assertEqual(envelope.tick(), 64)
+        self.assertEqual(envelope.tick(), 0)
+
     def test_volume_and_pan(self) -> None:
         self.assertEqual(apply_volume(1000, 255), 1000)
         self.assertEqual(apply_volume(1000, 0), 0)
@@ -72,9 +119,10 @@ class SC1CoreTests(unittest.TestCase):
         self.assertEqual(self.chip.registers.read16(0x200), 0xBEEF)
 
     def test_reset(self) -> None:
-        self.chip.channel(1).enabled = True
+        self.chip.fm_note_on(17, 440)
         self.chip.reset()
-        self.assertFalse(self.chip.channel(1).enabled)
+        self.assertFalse(self.chip.channel(17).enabled)
+        self.assertFalse(self.chip.fm_channel(17).enabled)
         self.assertEqual(self.chip.frame_count, 0)
 
 
