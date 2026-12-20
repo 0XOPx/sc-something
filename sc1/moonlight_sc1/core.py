@@ -13,6 +13,7 @@ from .dsp import (
     mix_mono,
     mix_stereo,
     noise_wave,
+    quantize_dac,
     pulse_wave,
     sawtooth_wave,
     triangle_wave,
@@ -127,8 +128,9 @@ class SC1:
             routed.append(apply_pan(sample, channel.pan))
         self.frame_count += 1
         if self.output_mode == "mono":
-            return mix_mono(routed)
-        return mix_stereo(routed)
+            return quantize_dac(mix_mono(routed))
+        left, right = mix_stereo(routed)
+        return quantize_dac(left), quantize_dac(right)
 
     def render(self, frames: int) -> list[int] | list[tuple[int, int]]:
         if frames < 0:
