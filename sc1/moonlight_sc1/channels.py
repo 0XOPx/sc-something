@@ -52,8 +52,8 @@ class Channel:
         loop_start: int = 0,
         loop_end: int | None = None,
     ) -> None:
-        if self.kind not in ("pcm16", "fm4"):
-            raise ValueError("This channel does not support PCM data")
+        if self.kind != "pcm16":
+            raise ValueError("Only dedicated PCM16 channels support this PCM loader")
         if not 8_000 <= sample_rate <= 32_000:
             raise ValueError("PCM sample rate must be between 8000 and 32000 Hz")
         data = tuple(int(sample) for sample in samples)
