@@ -6,11 +6,15 @@ from .config import (
     OUTPUT_RATE_HZ,
 )
 from .core import SC1
+from .fm import Envelope, FMOperator, FMVoice
 from .registers import RegisterMap
 
 __all__ = [
     "SC1",
     "Channel",
+    "Envelope",
+    "FMOperator",
+    "FMVoice",
     "RegisterMap",
     "CHANNEL_COUNT",
     "CHANNEL_LAYOUT",
