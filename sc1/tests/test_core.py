@@ -1,7 +1,7 @@
 import unittest
 
 from moonlight_sc1 import CHANNEL_COUNT, MASTER_CLOCK_HZ, OUTPUT_RATE_HZ, SC1
-from moonlight_sc1.dsp import apply_pan, apply_volume, mix_mono, mix_stereo
+from moonlight_sc1.dsp import apply_pan, apply_volume, mix_mono, mix_stereo, quantize_dac
 from moonlight_sc1.fm import ALGORITHMS, Envelope, FMOperator, FMVoice
 
 
@@ -34,23 +34,23 @@ class SC1CoreTests(unittest.TestCase):
 
     def test_pcm_playback(self) -> None:
         self.chip.load_pcm(7, [-12000, 0, 12000], 32000)
-        self.assertEqual(self.chip.render_frame(), (-5977, -6024))
+        self.assertEqual(self.chip.render_frame(), (-5888, -6144))
         self.assertEqual(self.chip.render_frame(), (0, 0))
-        self.assertEqual(self.chip.render_frame(), (5976, 6023))
+        self.assertEqual(self.chip.render_frame(), (5888, 6144))
 
     def test_pcm_lower_sample_rate_holds_samples(self) -> None:
         self.chip.load_pcm(7, [8000, 16000], 8000)
-        expected = (3984, 4015)
+        expected = (4096, 4096)
         for _ in range(4):
             self.assertEqual(self.chip.render_frame(), expected)
-        self.assertEqual(self.chip.render_frame(), (7968, 8031))
+        self.assertEqual(self.chip.render_frame(), (7936, 7936))
 
     def test_pcm_pause_and_resume(self) -> None:
         self.chip.load_pcm(7, [1000, 2000], 32000)
         self.chip.channel(7).pause()
         self.assertEqual(self.chip.render_frame(), (0, 0))
         self.chip.channel(7).resume()
-        self.assertEqual(self.chip.render_frame(), (498, 501))
+        self.assertEqual(self.chip.render_frame(), (512, 512))
 
     def test_fm_channels_do_not_use_the_pcm16_loader(self) -> None:
         with self.assertRaises(ValueError):
@@ -111,6 +111,19 @@ class SC1CoreTests(unittest.TestCase):
     def test_integer_mixing(self) -> None:
         self.assertEqual(mix_stereo([(1000, -1000), (500, 500)]), (1500, -500))
         self.assertEqual(mix_mono([(1000, -1000)]), 0)
+
+    def test_eight_bit_dac_quantization(self) -> None:
+        self.assertEqual(quantize_dac(0), 0)
+        self.assertEqual(quantize_dac(8 * 256 + 100), 8 * 256)
+        self.assertEqual(quantize_dac(8 * 256 + 128), 9 * 256)
+        self.assertEqual(quantize_dac(-8 * 256 - 128), -9 * 256)
+        self.assertEqual(quantize_dac(32767), 127 * 256)
+        self.assertEqual(quantize_dac(-32768), -128 * 256)
+
+    def test_dac_quantization_applies_to_mono_output(self) -> None:
+        self.chip.set_output_mode("mono")
+        self.chip.load_pcm(7, [1000], 32000)
+        self.assertEqual(self.chip.render_frame(), 512)
 
     def test_register_access(self) -> None:
         self.chip.registers.write8(0x100, 0xA5)
