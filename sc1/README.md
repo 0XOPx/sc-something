@@ -12,7 +12,6 @@ Moonlight SC1 is a Python sound-chip emulator with both a standalone command-lin
 - Mono and stereo output
 - 8-bit channel volume and independent panning
 - Integer-based audio processing
-- Hardware envelopes, modulation, arpeggios, and effects are planned parts of the target design
 - 8-bit and 16-bit register access
 
 ## Project layout
@@ -45,6 +44,24 @@ chip.channel(1).frequency_hz = 440
 audio_frames = chip.render(32000)
 ```
 
+## Use FM synthesis
+
+```python
+from moonlight_sc1 import SC1
+
+chip = SC1()
+voice = chip.fm_channel(17)
+voice.set_algorithm(0)
+voice.operators[0].set_multiplier(100)
+voice.operators[0].set_detune(0)
+voice.operators[0].set_output_level(255)
+chip.fm_note_on(17, 440)
+audio_frames = chip.render(32000)
+chip.fm_note_off(17)
+```
+
+Operator multipliers are stored in hundredths: `100` means 1.00x, `150` means 1.50x, and `200` means 2.00x. ADSR times are expressed in output frames. Each operator owns its own envelope.
+
 ## Run standalone
 
 After installation:
@@ -69,8 +86,8 @@ python -m unittest discover -s tests -v
 
 ## Implementation status
 
-This is the first runnable emulator foundation. Pulse, triangle, sawtooth, noise, PCM playback, channel volume, panning, mono/stereo mixing, reset, and basic register storage are implemented.
+Implemented: channel allocation, pulse, triangle, sawtooth and noise generation, dedicated PCM16 playback, PCM sample-rate conversion, pause/resume, integer volume and panning, mono/stereo mixing, basic register storage, reset, four-operator FM synthesis, eight FM routing algorithms, per-operator multiplier/detune/output level, and per-operator ADSR envelopes.
 
-The four-operator FM synthesizer, FM6's 4-bit PCM mode, ADSR, vibrato, tremolo, arpeggios, effects, DMA, IRQ behavior, hardware timers, serial/parallel bus timing, and exact SC1 DAC quantization are not implemented yet. Their behavior will be added in later development stages rather than approximated as finished hardware.
+Not implemented yet: FM6's 4-bit PCM mode, vibrato, tremolo, arpeggios, reverb, chorus, delay, DMA, IRQ behavior, hardware timers, serial/parallel bus timing, and exact SC1 DAC quantization. These will be developed as separate milestones rather than represented as finished hardware.
 
 The WAV writer currently exports signed 16-bit host audio. This is the emulator's output container format, not a finalized statement of the chip's internal DAC resolution.
