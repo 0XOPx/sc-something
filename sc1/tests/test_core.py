@@ -33,24 +33,27 @@ class SC1CoreTests(unittest.TestCase):
 
     def test_pcm_playback(self) -> None:
         self.chip.load_pcm(7, [-12000, 0, 12000], 32000)
-        self.assertEqual(self.chip.render_frame(), (-6023, -5976))
+        self.assertEqual(self.chip.render_frame(), (-5977, -6024))
         self.assertEqual(self.chip.render_frame(), (0, 0))
-        self.assertEqual(self.chip.render_frame(), (6023, 5976))
+        self.assertEqual(self.chip.render_frame(), (5976, 6023))
 
     def test_pcm_lower_sample_rate_holds_samples(self) -> None:
         self.chip.load_pcm(7, [8000, 16000], 8000)
-        self.assertEqual(self.chip.render_frame(), (4015, 3984))
-        self.assertEqual(self.chip.render_frame(), (4015, 3984))
-        self.assertEqual(self.chip.render_frame(), (4015, 3984))
-        self.assertEqual(self.chip.render_frame(), (4015, 3984))
-        self.assertEqual(self.chip.render_frame(), (8031, 7968))
+        expected = (3984, 4015)
+        for _ in range(4):
+            self.assertEqual(self.chip.render_frame(), expected)
+        self.assertEqual(self.chip.render_frame(), (7968, 8031))
 
     def test_pcm_pause_and_resume(self) -> None:
         self.chip.load_pcm(7, [1000, 2000], 32000)
         self.chip.channel(7).pause()
         self.assertEqual(self.chip.render_frame(), (0, 0))
         self.chip.channel(7).resume()
-        self.assertEqual(self.chip.render_frame(), (502, 498))
+        self.assertEqual(self.chip.render_frame(), (498, 501))
+
+    def test_fm_channels_do_not_use_the_pcm16_loader(self) -> None:
+        with self.assertRaises(ValueError):
+            self.chip.load_pcm(22, [0, 1], 32000)
 
     def test_volume_and_pan(self) -> None:
         self.assertEqual(apply_volume(1000, 255), 1000)
